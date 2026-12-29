@@ -4,7 +4,7 @@ window.SITE = {
 
   contact: {
     whatsapp: "",   // digits only with country code, e.g. "20XXXXXXXXXX"
-    email: "",
+    email: "mostafaahdy@gmail.com",
     linkedin: "",   // full link
     github: "https://github.com/mostafaahdy",
     facebook: "",
