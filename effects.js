@@ -9,13 +9,13 @@ let revealAt=still?-1e9:Infinity;          // when the portrait turns from scan 
 
 /* ---------- 1. intro: cubes build the logo, then burst ---------- */
 {
-  const box=$('#intro'); let done=false, seen=false;
+  const box=$('#intro'), how=performance.getEntriesByType('navigation')[0]?.type; let done=false;
   const go=()=>$('.hero').classList.remove('wait');
   if(!still)$('.hero').classList.add('wait');
   const end=()=>{if(done)return;done=true;box.classList.add('off');setTimeout(go,150);revealAt=performance.now()+150;setTimeout(()=>box.remove(),500)};
-  try{seen=sessionStorage.getItem('ma-intro');sessionStorage.setItem('ma-intro','1')}catch{}
   $('#skip').onclick=end;
-  if(still||seen||location.hash.length>1||scrollY>200){box.remove();done=true;setTimeout(go,120);revealAt=still?-1e9:performance.now()+200}
+  // plays on every visit and every refresh; skipped for the back button and for links that open a section directly
+  if(still||how==='back_forward'||(how!=='reload'&&location.hash.length>1)){box.remove();done=true;setTimeout(go,120);revealAt=still?-1e9:performance.now()+200}
   else{
     const s=document.createElement('script');
     s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
