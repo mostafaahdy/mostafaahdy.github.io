@@ -59,8 +59,8 @@ dl{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:clamp(44
 .step h3{font-size:clamp(28px,3.200vw,44px)}.step small{font-size:16px;font-weight:600;color:var(--c)}.step p{max-width:44ch}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips li{padding:6px 14px;border-radius:99px;background:var(--m);font-size:15px}.step .tl{color:var(--dim);font-size:16px}.step .art{display:none}
 .stage{position:sticky;top:0;height:100vh;perspective:1500px}#planes{position:absolute;inset:0;display:grid;place-items:center;transform-style:preserve-3d}
-.plane{grid-area:1/1;width:88%;border-radius:14px;overflow:hidden;box-shadow:0 30px 60px #0008;--up:calc((var(--i) - 1.5)*min(13vh,112px));transform:translateY(calc(var(--up) + var(--lift,0px))) rotateX(56deg) rotateZ(-32deg);filter:brightness(var(--off-plane,.8)) saturate(.5);transition:transform .7s var(--ease),filter .5s}
-.plane.on{filter:none;--lift:-16px}.plane.gone{--lift:-46px;opacity:.55}
+.plane{grid-area:1/1;width:88%;border-radius:14px;overflow:hidden;--up:calc((var(--i) - 1.5)*min(13vh,112px));transform:translateY(calc(var(--up) + var(--lift,0px))) rotateX(56deg) rotateZ(-32deg);filter:brightness(var(--off-plane,.8)) saturate(.5);transition:transform .7s var(--ease);will-change:transform}
+.plane.on{filter:none;box-shadow:0 30px 60px #0008;--lift:-16px}.plane.gone{--lift:-46px;opacity:.55}
 
 /* word */
 .flood{height:260vh;background:var(--k)}.flood div{position:sticky;top:0;height:100vh;overflow:hidden}.flood canvas{width:100%;height:100%}
@@ -73,6 +73,8 @@ dl{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:clamp(44
 .card .btn{background:var(--fg);border-color:var(--fg);color:var(--bg)}.card .btn.line{background:none;color:inherit}.card .btn:hover{background:var(--b);border-color:var(--b);color:#fff}
 .cover{border-radius:16px;overflow:hidden;min-height:0}.cover svg,.cover img{width:100%;height:100%;object-fit:cover}
 .led{animation:led 2s steps(2) infinite}.wave{animation:wave 3.200s ease-in-out infinite}.caret{animation:led 1.100s steps(2) infinite}.sweep{transform-origin:176px 180px;animation:turn 5s linear infinite}.pass{animation:pass 2.500s linear infinite}
+:is(.card,.plane,#neat,#messy):not(.live) :is(.led,.wave,.caret,.sweep,.pass){animation-play-state:paused}
+.near .card{will-change:transform}.card.under{opacity:0}
 @keyframes led{50%{opacity:.25}}@keyframes wave{50%{transform:scale(1.070)}}@keyframes turn{to{transform:rotate(1turn)}}@keyframes pass{to{transform:translateX(430px)}}
 
 /* lab */

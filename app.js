@@ -66,23 +66,33 @@ paint();
 
 /* ---------- everything tied to scrolling ---------- */
 let last=-1, navOn='', queued=false;
+// drawings only move while they are the one being looked at
+function play(e,go){if(e.live===go)return;e.live=go;e.classList.toggle('live',go);e.querySelectorAll('svg').forEach(v=>go?v.unpauseAnimations():v.pauseAnimations())}
+const seen=new IntersectionObserver(l=>l.forEach(x=>play(x.target,x.isIntersecting)));
+$$('#neat,#messy').forEach(e=>seen.observe(e));
 const mid=e=>{const b=e.getBoundingClientRect();return b.top+b.height/2};
 function frame(force){
   const y=scrollY, H=innerHeight; if(!force&&y===last)return; last=y;
+  // measure everything first, then change things: mixing the two makes the browser lay the page out again and again
+  const near=e=>{const b=e.getBoundingClientRect();return b.bottom>-H&&b.top<H*2?b:null};
+  const say=near($('#say')), words=say?$$('#say span'):[], stack=near($('#stack')), st=stack?$$('.step'):[], mids=[...st].map(mid);
+  const work=near($('#projects')), cs=work?[...$$('.card')]:[], tops=cs.map(k=>k.getBoundingClientRect().top), tall=cs.map(k=>k.offsetHeight);
   $('header').classList.toggle('on',y>60);
   // about: words light up as they are read
-  const words=$$('#say span'), b=$('#say').getBoundingClientRect(), p=still?2:(H*.86-b.top)/(H*.5+b.height*.4);
-  words.forEach((w,i)=>w.style.setProperty('--o',Math.min(1,Math.max(.3,.3+(p*words.length-i)*.35))));
+  if(say){const p=still?2:(H*.86-say.top)/(H*.5+say.height*.4);
+    words.forEach((w,i)=>{const o=Math.min(1,Math.max(.3,.3+(p*words.length-i)*.35)).toFixed(2);if(w.o!==o)w.style.setProperty('--o',w.o=o)})}
   // expertise: the layer that matches the text in the middle of the screen
-  const st=$$('.step'); let on=0,best=1e9;
-  st.forEach((s,i)=>{const d=Math.abs(mid(s)-H/2);if(d<best){best=d;on=i}});
-  st.forEach((s,i)=>s.classList.toggle('on',i===on));
-  $$('.plane').forEach((s,i)=>{s.classList.toggle('on',i===on);s.classList.toggle('gone',i<on)});
+  if(stack){let on=0,best=1e9; mids.forEach((m,i)=>{const d=Math.abs(m-H/2);if(d<best){best=d;on=i}});
+    st.forEach((s,i)=>s.classList.toggle('on',i===on));
+    $$('.plane').forEach((s,i)=>{s.classList.toggle('on',i===on);s.classList.toggle('gone',i<on);play(s,i===on&&stack.bottom>0&&stack.top<H)})}
   // projects: covered cards step back, the background takes the colour of the current one
-  const cs=$$('.card'); let c=0;
-  cs.forEach((k,i)=>{const n=cs[i+1]; if(k.getBoundingClientRect().top<H*.55)c=i;
-    const q=n&&!still?Math.min(1,Math.max(0,1-(n.getBoundingClientRect().top-88)/(H*.8))):0; k.style.transform=q?`scale(${1-q*.06})`:''});
-  $('#projects').style.backgroundColor=CARD[c%6][2];
+  $('#projects').classList.toggle('near',!!work);
+  if(work){let c=0; tops.forEach((t,i)=>{if(t<H*.55)c=i});
+    cs.forEach((k,i)=>{const n=i+1<cs.length, q=n&&!still?Math.min(1,Math.max(0,1-(tops[i+1]-88)/(H*.8))):0, t=q?`scale(${(1-q*.06).toFixed(4)})`:'';
+      if(k.t!==t)k.style.transform=k.t=t;
+      k.classList.toggle('under',n&&Math.abs(tops[i+1]-tops[i])<1&&tall[i]<=tall[i+1]);
+      play(k,i===c&&work.bottom>0&&work.top<H)});
+    const box=$('#projects'), bg=CARD[c%6][2]; if(box.bg!==bg)box.style.backgroundColor=box.bg=bg}
   // menu marker
   const above=id=>$('#'+id).getBoundingClientRect().top<H*.45;
   let now=''; for(const id of Object.keys(T.nav))if(above(id))now=id;

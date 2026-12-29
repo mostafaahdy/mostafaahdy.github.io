@@ -66,22 +66,23 @@ let revealAt=still?-1e9:Infinity;          // when the portrait turns from scan 
 
 /* ---------- 2. hero: contour lines behind, scan over the portrait ---------- */
 {
-  const hero=$('.hero'), fig=$('.figure'); let P={x:-9e3,y:-9e3,at:-9e9}, on=true;
-  new IntersectionObserver(e=>on=e[0].isIntersecting).observe(hero);
+  const hero=$('.hero'), fig=$('.figure'); let P={x:-9e3,y:-9e3,at:-9e9}, on=true, moved=-9e9, run=0, netAt=0, scanAt=0;
+  new IntersectionObserver(e=>{on=e.at(-1).isIntersecting;if(on&&!run)run=requestAnimationFrame(loop)}).observe(hero);
+  addEventListener('scroll',()=>moved=performance.now(),{passive:true});
   hero.addEventListener('pointermove',e=>{
     P={x:e.clientX,y:e.clientY,at:performance.now()};
     document.querySelectorAll('h1 span').forEach(s=>{const b=s.getBoundingClientRect();s.style.setProperty('--x',e.clientX-b.x+'px');s.style.setProperty('--y',e.clientY-b.y+'px')});
   });
 
   // flowing contour lines: they drift slowly and light up around the pointer
-  const cv=$('#net'), g=cv.getContext('2d'), CELL=15; let W, H, k, col={}, F, nx, ny, T0=Math.random()*40;
+  const cv=$('#net'), g=cv.getContext('2d'), CELL=20; let W, H, k, col={}, F, nx, ny, T0=Math.random()*40;
   const tone=()=>{const s=getComputedStyle(document.documentElement), v=x=>s.getPropertyValue(x).trim(); col={line:v('--lines'),edge:v('--edge'),near:v('--near')}};
   const HS=Float32Array.from({length:4096},()=>Math.random()), hs=(x,y,z)=>HS[(x*73+y*179+z*283)&4095], sm=t=>t*t*t*(t*(t*6-15)+10);
   function noise(x,y,z){
     const i=Math.floor(x),j=Math.floor(y),l=Math.floor(z),u=sm(x-i),v=sm(y-j),w=sm(z-l), L=(a,b,t)=>a+(b-a)*t;
     const q=m=>L(L(hs(i,j,m),hs(i+1,j,m),u),L(hs(i,j+1,m),hs(i+1,j+1,m),u),v); return L(q(l),q(l+1),w);
   }
-  function lay(){k=ratio(1.5); W=hero.clientWidth; H=hero.clientHeight; cv.width=W*k; cv.height=H*k; nx=Math.ceil(W/CELL)+1; ny=Math.ceil(H/CELL)+1; F=new Float32Array(nx*ny); tone()}
+  function lay(){k=ratio(1.25); W=hero.clientWidth; H=hero.clientHeight; cv.width=W*k; cv.height=H*k; nx=Math.ceil(W/CELL)+1; ny=Math.ceil(H/CELL)+1; F=new Float32Array(nx*ny); tone()}
   function net(){
     const z=T0+(still?0:performance.now()/14000), sc=CELL/(W<700?150:215), path=new Path2D();
     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)F[j*nx+i]=noise(i*sc,j*sc,z)*.78+noise(i*sc*2.1+9,j*sc*2.1+5,z*1.3)*.22;
@@ -136,7 +137,7 @@ let revealAt=still?-1e9:Infinity;          // when the portrait turns from scan 
     const U=x=>gl.getUniformLocation(pr,x); gl.uniform1i(U('T'),0); gl.uniform1i(U('M'),1); const ut=U('t'), ud=U('d');
     const mk=document.createElement('canvas'); mk.width=96; mk.height=146; const m=mk.getContext('2d'); m.fillRect(0,0,96,146);
     return now=>{
-      const b=fig.getBoundingClientRect(), q=ratio(2), w=Math.round(b.width*q), hh=Math.round(b.height*q);
+      const b=fig.getBoundingClientRect(), q=ratio(1.5), w=Math.round(b.width*q), hh=Math.round(b.height*q);
       if(c2.width!==w||c2.height!==hh){c2.width=w;c2.height=hh}
       m.fillStyle='rgba(0,0,0,.05)'; m.fillRect(0,0,96,146);
       let x=(P.x-b.x)/b.width*96, y=(P.y-b.y)/b.height*146, s=1;
@@ -148,18 +149,23 @@ let revealAt=still?-1e9:Infinity;          // when the portrait turns from scan 
     };
   }
   const plain=()=>{draw=null;fig.classList.remove('gl')};       // no WebGL: the normal photo stays
-  if(gl){const im=new Image();im.onload=()=>{try{draw=setup(im)}catch(e){console.warn(e.message);plain()}};im.src=window.PORTRAIT;c2.addEventListener('webglcontextlost',plain)}
-  let odd=0, rs;
-  (function loop(now){
-    if(on&&!document.hidden){if(!still&&(odd^=1))net();if(draw)try{draw(now)}catch{plain()}}
-    requestAnimationFrame(loop);
-  })(performance.now());
+  if(gl){const im=new Image();im.onload=()=>{try{draw=setup(im);draw(performance.now())}catch(e){console.warn(e.message);plain()}};im.src=window.PORTRAIT;c2.addEventListener('webglcontextlost',plain)}
+  let rs;
+  // The portrait gets about 30 pictures a second and the slow lines about 15, never both in one frame.
+  // Nothing is drawn under the intro, while the page scrolls, or once the hero is off screen.
+  function loop(now){
+    run=on?requestAnimationFrame(loop):0;
+    if(!on||document.hidden||revealAt===Infinity||now-moved<140)return;
+    if(!still&&now-netAt>62&&(!draw||now-scanAt<30)){netAt=now;net()}
+    else if(draw&&now-scanAt>30){scanAt=now;try{draw(now)}catch{plain()}}
+  }
+  if(!run)run=requestAnimationFrame(loop);
   addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{if(hero.clientWidth!==W||Math.abs(hero.clientHeight-H)>90){lay();net()}},120)});
 }
 
 /* ---------- 3. the word that opens onto the projects ---------- */
 {
-  const sec=$('#flood'), cv=$('#word'), g=cv.getContext('2d'); let F=null, queued=false;
+  const sec=$('#flood'), cv=$('#word'), g=cv.getContext('2d',{alpha:false}); let F=null, queued=false, was='', rest;
   const ar=()=>document.documentElement.lang==='ar', word=()=>window.SITE[ar()?'ar':'en'].word;
   const font=c=>{c.font=`800 100px ${ar()?'Alexandria':'Archivo'}, sans-serif`;try{c.fontStretch=ar()?'normal':'expanded'}catch{}c.direction=ar()?'rtl':'ltr';c.textAlign='center';c.textBaseline='middle'};
   function measure(){          // find the roomiest spot inside the letters: that is where the camera flies in
@@ -170,18 +176,20 @@ let revealAt=still?-1e9:Infinity;          // when the portrait turns from scan 
     for(let j=0;j<h;j+=2)for(let i=0;i<w;i+=2)if(ink(i,j)){const r=room(i,j), v=r-Math.abs(i-w/2)/w*4;if(v>best.v)best={r,x:i,y:j,v}}
     F={w:w-20,x:best.x-w/2,y:best.y-h/2,r:best.r}; draw();
   }
-  function draw(){
-    if(!F)return; const b=sec.getBoundingClientRect(), W=cv.clientWidth, H=cv.clientHeight, k=ratio(1.5); if(b.top>H||b.bottom<0)return;
-    if(cv.width!==Math.round(W*k)||cv.height!==Math.round(H*k)){cv.width=Math.round(W*k);cv.height=Math.round(H*k)}
+  function draw(sharp){            // light while moving, sharp as soon as the page rests
+    if(!F)return; const b=sec.getBoundingClientRect(), W=cv.clientWidth, H=cv.clientHeight, k=ratio(sharp===true||W<760?1.5:1); if(b.top>H||b.bottom<0)return;
+    if(sharp!==true&&W>=760){clearTimeout(rest);rest=setTimeout(draw,160,true)}
+    if(cv.width!==Math.round(W*k)||cv.height!==Math.round(H*k)){cv.width=Math.round(W*k);cv.height=Math.round(H*k);was=''}
     const p=still?0:clamp(-b.top/(b.height-H)), q=clamp((p-.12)/.72), z0=W*.9/F.w, z1=Math.hypot(W,H)/2/F.r*1.15;
-    const z=z0*Math.pow(z1/z0,q*q*(3-2*q)), s=clamp(q*2.2);
+    const z=z0*Math.pow(z1/z0,q*q*(3-2*q)), s=clamp(q*2.2), full=q>=.985, key=[full||z,s,document.documentElement.lang,document.documentElement.dataset.theme,F.w].join();
+    if(key===was)return; was=key;
     g.setTransform(1,0,0,1,0,0); g.fillStyle=document.documentElement.dataset.theme==='dark'?'#080D18':'#F3F6FB'; g.fillRect(0,0,cv.width,cv.height); g.fillStyle='#087CFF';
-    if(q>=.985){g.fillRect(0,0,cv.width,cv.height);return}
+    if(full){g.fillRect(0,0,cv.width,cv.height);return}
     g.setTransform(z*k,0,0,z*k,W*k/2-F.x*s*z*k,H*k/2-F.y*s*z*k); font(g); g.fillText(word(),0,0);
   }
   const load=()=>Promise.all([document.fonts.load('800 100px Archivo','WORK'),document.fonts.load('800 100px Alexandria','أعمالي')]).then(measure,measure);
   const ask=()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}};
-  addEventListener('scroll',ask,{passive:true}); addEventListener('resize',ask); addEventListener('langchange',load); addEventListener('themechange',draw);
+  addEventListener('scroll',ask,{passive:true}); addEventListener('resize',ask); addEventListener('langchange',load); addEventListener('themechange',()=>draw());
   load();
 }
 }
